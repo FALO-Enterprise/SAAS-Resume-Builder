@@ -234,6 +234,155 @@ function SaveIndicator({
   );
 }
 
+/* A destructive-action confirmation stacked above the settings window.
+   The safe choice takes focus first, and Escape dismisses only this dialog,
+   not the settings window underneath it. */
+function ConfirmDialog({
+  open,
+  titleId,
+  title,
+  message,
+  keepLabel,
+  confirmLabel,
+  pendingLabel,
+  confirmIcon: ConfirmIcon,
+  isPending,
+  onKeep,
+  onConfirm,
+}: {
+  open: boolean;
+  titleId: string;
+  title: string;
+  message: string;
+  keepLabel: string;
+  confirmLabel: string;
+  pendingLabel: string;
+  confirmIcon: LucideIcon;
+  isPending: boolean;
+  onKeep: () => void;
+  onConfirm: () => void;
+}) {
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    keepRef.current?.focus();
+
+    // Capture on window so this runs before the settings window's own
+    // document-level handler, which would otherwise close everything.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        if (!isPending) onKeep();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+      event.stopPropagation();
+      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
+        "button:not([disabled])",
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const inside = panelRef.current.contains(document.activeElement);
+      if (event.shiftKey && (document.activeElement === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open, isPending, onKeep]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-160 flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => !isPending && onKeep()}
+            className="fixed inset-0 bg-[#1c1830]/75"
+          />
+
+          <motion.div
+            ref={panelRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={`${titleId}-message`}
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ duration: 0.15 }}
+            className="relative w-full max-w-sm rounded-xl border border-edge-strong bg-base shadow-(--lp-shadow) p-6 space-y-4 z-20"
+          >
+            <div className="flex justify-center">
+              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-flag/20">
+                <AlertTriangle size={24} className="text-flag" />
+              </div>
+            </div>
+
+            <div className="text-center space-y-2">
+              <h3 id={titleId} className="font-bold text-lg text-primary">
+                {title}
+              </h3>
+              <p id={`${titleId}-message`} className="text-sm text-secondary">
+                {message}
+              </p>
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <button
+                ref={keepRef}
+                type="button"
+                onClick={onKeep}
+                disabled={isPending}
+                className="flex-1 px-4 py-2 rounded-lg border border-edge bg-card text-secondary hover:bg-card-hover transition-colors cursor-pointer text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {keepLabel}
+              </button>
+              <button
+                type="button"
+                onClick={onConfirm}
+                disabled={isPending}
+                className="flex-1 px-4 py-2 rounded-lg bg-flag/20 border border-flag/30 text-flag hover:bg-flag/30 transition-colors cursor-pointer text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isPending ? (
+                  <>
+                    <LoaderCircle size={14} className="animate-spin" />
+                    {pendingLabel}
+                  </>
+                ) : (
+                  <>
+                    <ConfirmIcon size={14} />
+                    {confirmLabel}
+                  </>
+                )}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const t = useTranslations("settings");
   const tLinks = useTranslations("footer.links");
@@ -247,6 +396,8 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const { preferences, setPreference, setNotification } = usePreferences();
   const [serverError, setServerError] = useState("");
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [showCancelPlanConfirmation, setShowCancelPlanConfirmation] =
+    useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const locale = useLocale();
@@ -309,12 +460,38 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       }
 
       toast.success(t("billing.cancelSuccess"));
+      setShowCancelPlanConfirmation(false);
       onClose();
       router.push(`/${locale}`);
     } catch (err) {
       toast.error(getErrorMessage(err, t("billing.cancelFailed")));
     }
   };
+
+  const closeDeleteConfirmation = useCallback(
+    () => setShowDeleteConfirmation(false),
+    [],
+  );
+  const closeCancelPlanConfirmation = useCallback(
+    () => setShowCancelPlanConfirmation(false),
+    [],
+  );
+
+  // Cancellation takes effect at the end of the billing period, so the dialog
+  // names the date the paid plan actually stops.
+  const cancelPlanName =
+    (billingDetails?.plan || activePlanId) === "ENTERPRISE"
+      ? t("billing.planNames.enterprise")
+      : t("billing.planNames.pro");
+  const cancelPlanMessage = billingDetails?.currentPeriodEnd
+    ? t("cancelPlanConfirm.messageWithDate", {
+        plan: cancelPlanName,
+        date: new Date(billingDetails.currentPeriodEnd).toLocaleDateString(
+          locale,
+          { dateStyle: "long" },
+        ),
+      })
+    : t("cancelPlanConfirm.message", { plan: cancelPlanName });
 
   /* --- Body scroll lock + focus management --- */
   useEffect(() => {
@@ -826,7 +1003,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           {isPaid && (
             <button
               type="button"
-              onClick={() => void handleCancelSubscription()}
+              onClick={() => setShowCancelPlanConfirmation(true)}
               disabled={cancelingBilling || billingDetails?.cancelAtPeriodEnd}
               className="text-xs font-semibold bg-flag/10 border border-flag/20 text-flag px-3 py-2 rounded-lg hover:bg-flag/20 transition-colors disabled:opacity-50 cursor-pointer"
             >
@@ -1147,84 +1324,33 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             </main>
           </motion.div>
 
-          {/* Delete account confirmation */}
-          <AnimatePresence>
-            {showDeleteConfirmation && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="fixed inset-0 z-160 flex items-center justify-center p-4"
-              >
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => !isDeleting && setShowDeleteConfirmation(false)}
-                  className="fixed inset-0 bg-[#1c1830]/75"
-                />
+          <ConfirmDialog
+            open={showDeleteConfirmation}
+            titleId="delete-account-title"
+            title={t("deleteConfirm.title")}
+            message={t("deleteConfirm.message")}
+            keepLabel={t("deleteConfirm.cancel")}
+            confirmLabel={t("deleteConfirm.confirm")}
+            pendingLabel={t("deleteConfirm.deleting")}
+            confirmIcon={Trash2}
+            isPending={isDeleting}
+            onKeep={closeDeleteConfirmation}
+            onConfirm={() => void handleDeleteAccount()}
+          />
 
-                <motion.div
-                  role="alertdialog"
-                  aria-modal="true"
-                  aria-labelledby="delete-account-title"
-                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 12 }}
-                  transition={{ duration: 0.15 }}
-                  className="relative w-full max-w-sm rounded-xl border border-edge-strong bg-base shadow-(--lp-shadow) p-6 space-y-4 z-20"
-                >
-                  <div className="flex justify-center">
-                    <div className="flex items-center justify-center w-12 h-12 rounded-full bg-flag/20">
-                      <AlertTriangle size={24} className="text-flag" />
-                    </div>
-                  </div>
-
-                  <div className="text-center space-y-2">
-                    <h3
-                      id="delete-account-title"
-                      className="font-bold text-lg text-primary"
-                    >
-                      {t("deleteConfirm.title")}
-                    </h3>
-                    <p className="text-sm text-secondary">
-                      {t("deleteConfirm.message")}
-                    </p>
-                  </div>
-
-                  <div className="flex gap-3 pt-4">
-                    <button
-                      type="button"
-                      onClick={() => setShowDeleteConfirmation(false)}
-                      disabled={isDeleting}
-                      className="flex-1 px-4 py-2 rounded-lg border border-edge bg-card text-secondary hover:bg-card-hover transition-colors cursor-pointer text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {t("deleteConfirm.cancel")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDeleteAccount}
-                      disabled={isDeleting}
-                      className="flex-1 px-4 py-2 rounded-lg bg-flag/20 border border-flag/30 text-flag hover:bg-flag/30 transition-colors cursor-pointer text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                      {isDeleting ? (
-                        <>
-                          <div className="w-3 h-3 border-2 border-flag border-t-transparent rounded-full animate-spin" />
-                          {t("deleteConfirm.deleting")}
-                        </>
-                      ) : (
-                        <>
-                          <Trash2 size={14} />
-                          {t("deleteConfirm.confirm")}
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <ConfirmDialog
+            open={showCancelPlanConfirmation}
+            titleId="cancel-plan-title"
+            title={t("cancelPlanConfirm.title")}
+            message={cancelPlanMessage}
+            keepLabel={t("cancelPlanConfirm.keep")}
+            confirmLabel={t("cancelPlanConfirm.confirm")}
+            pendingLabel={t("billing.canceling")}
+            confirmIcon={CreditCard}
+            isPending={cancelingBilling}
+            onKeep={closeCancelPlanConfirmation}
+            onConfirm={() => void handleCancelSubscription()}
+          />
         </div>
       )}
     </AnimatePresence>,

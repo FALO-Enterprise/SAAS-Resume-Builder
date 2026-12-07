@@ -1464,6 +1464,13 @@
       "cancel": "Cancel",
       "confirm": "Delete account",
       "deleting": "Deleting…"
+    },
+    "cancelPlanConfirm": {
+      "title": "Cancel your plan?",
+      "messageWithDate": "You'll keep your {plan} until {date}. After that, your account moves to the Free plan.",
+      "message": "You'll keep your {plan} until the end of this billing period. After that, your account moves to the Free plan.",
+      "keep": "Keep plan",
+      "confirm": "Cancel plan"
     }
   },
   "onboarding": {
