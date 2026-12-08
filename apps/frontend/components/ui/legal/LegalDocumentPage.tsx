@@ -134,10 +134,18 @@ export default async function LegalDocumentPage({
     locale,
     namespace: LEGAL_MESSAGE_KEYS[slug],
   });
+  const otherSlug = slug === "terms" ? "privacy" : "terms";
   const tOther = await getTranslations({
     locale,
-    namespace: LEGAL_MESSAGE_KEYS[slug === "privacy" ? "terms" : "privacy"],
+    namespace: LEGAL_MESSAGE_KEYS[otherSlug],
   });
+  const effectiveDate = slug === "refund" ? LEGAL_CONFIG.refundPolicyDate : LEGAL_CONFIG.effectiveDate;
+  const lastUpdated = slug === "refund" ? LEGAL_CONFIG.refundPolicyDate : LEGAL_CONFIG.lastUpdated;
+  const contact = {
+    privacy: LEGAL_CONFIG.contact.privacy,
+    terms: LEGAL_CONFIG.contact.legal,
+    refund: LEGAL_CONFIG.contact.support,
+  }[slug];
 
   // Structured content comes back untouched from `raw`, the same way the
   // pricing page reads `pricing.faq.items`.
@@ -149,8 +157,6 @@ export default async function LegalDocumentPage({
     id: s.id,
     title: s.title,
   }));
-
-  const otherSlug: LegalSlug = slug === "privacy" ? "terms" : "privacy";
 
   return (
     <main className="relative min-h-screen">
@@ -173,12 +179,12 @@ export default async function LegalDocumentPage({
             <MetaItem
               icon={CalendarClock}
               label={t("effective")}
-              value={formatDate(LEGAL_CONFIG.effectiveDate, locale)}
+              value={formatDate(effectiveDate, locale)}
             />
             <MetaItem
               icon={RefreshCw}
               label={t("lastUpdated")}
-              value={formatDate(LEGAL_CONFIG.lastUpdated, locale)}
+              value={formatDate(lastUpdated, locale)}
             />
             <MetaItem
               icon={Clock3}
@@ -245,17 +251,11 @@ export default async function LegalDocumentPage({
               {t("questionsBody")}
             </p>
             <a
-              href={`mailto:${
-                slug === "privacy"
-                  ? LEGAL_CONFIG.contact.privacy
-                  : LEGAL_CONFIG.contact.legal
-              }`}
+              href={`mailto:${contact}`}
               dir="ltr"
               className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
             >
-              {slug === "privacy"
-                ? LEGAL_CONFIG.contact.privacy
-                : LEGAL_CONFIG.contact.legal}
+              {contact}
             </a>
           </div>
 

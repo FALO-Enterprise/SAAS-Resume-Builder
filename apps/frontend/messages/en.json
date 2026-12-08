@@ -1885,6 +1885,72 @@
     "questionsBody": "We would rather explain it than have you guess. Write to us and a person will reply.",
     "alsoRead": "Also read",
     "readDocument": "Read document",
+    "refund": {
+      "eyebrow": "Legal",
+      "title": "Refund Policy",
+      "description": "How to request a refund for a Resumax AI subscription, what happens when you cancel, and where to get billing help.",
+      "keyPoints": [
+        {
+          "icon": "credit-card",
+          "title": "Refund requests go to Paddle",
+          "description": "Paddle processes payments and refunds for purchases made through its checkout."
+        },
+        {
+          "icon": "file-check",
+          "title": "Cancel before your next renewal",
+          "description": "Cancel from your Resumax account settings or Paddle’s customer portal."
+        },
+        {
+          "icon": "shield",
+          "title": "Your consumer rights apply",
+          "description": "Refund eligibility depends on your purchase and applicable consumer protection laws."
+        }
+      ],
+      "sections": [
+        {
+          "id": "request-a-refund",
+          "title": "1. How to request a refund",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "For a purchase made through Paddle, visit <a href=\"https://paddle.net/\">Paddle Order Support</a>. Have the email address used at checkout and the order number from your Paddle receipt ready. Explain the reason for your request, such as a duplicate charge or a billing error."
+            },
+            {
+              "type": "paragraph",
+              "text": "Paddle is the Merchant of Record and handles the refund. Its <a href=\"https://www.paddle.com/legal/refund-policy\">Refund Policy</a> explains eligibility and how approved refunds are handled."
+            }
+          ]
+        },
+        {
+          "id": "eligibility",
+          "title": "2. Refund eligibility and consumer rights",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "If Resumax AI did not work as described, contact <mail>hello@resumax.io</mail> within 14 days of the charge. We’ll review your request in line with our <a href=\"/terms-and-conditions#cancellation\">Terms and Conditions</a> and coordinate with Paddle if a refund is appropriate."
+            },
+            {
+              "type": "paragraph",
+              "text": "Any cancellation, withdrawal, or refund rights granted by applicable consumer protection law continue to apply."
+            }
+          ]
+        },
+        {
+          "id": "cancel-a-subscription",
+          "title": "3. Cancelling your subscription",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "You can cancel in your Resumax account settings or through the Paddle customer portal linked in your subscription confirmation email. Cancellation stops future renewals. You can keep using your paid plan until the end of the period you’ve paid for."
+            },
+            {
+              "type": "paragraph",
+              "text": "Cancelling or deleting your account does not automatically refund a previous charge. Submit a refund request separately if you want a charge reviewed."
+            }
+          ]
+        }
+      ]
+    },
     "privacy": {
       "eyebrow": "Legal",
       "title": "Privacy Policy",
@@ -2552,6 +2618,10 @@
                 "<b>Discretionary refunds.</b> Outside statutory rights, refunds are at our discretion. If the Service did not work as described, contact <mail>hello@resumax.io</mail> within 14 days of the charge and we will review it in good faith.",
                 "<b>Deleting your account.</b> Deleting your account is immediate and permanent. It does not automatically refund an active subscription — cancel first if a refund matters to you."
               ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Read our <a href=\"/refund-policy\">Refund Policy</a> for instructions on requesting a refund."
             }
           ]
         },

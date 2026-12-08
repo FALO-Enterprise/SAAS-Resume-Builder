@@ -38,4 +38,4 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-export type LegalSlug = "privacy" | "terms";
+export type LegalSlug = "privacy" | "terms" | "refund";
