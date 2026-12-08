@@ -9,6 +9,7 @@ import Logo from "@/components/ui/Logo";
 export default function Footer() {
   const tNav = useTranslations("nav");
   const tFooter = useTranslations("footer");
+  const tLegal = useTranslations("legal");
   const locale = useLocale();
   const home = `/${locale}`;
 
@@ -34,6 +35,7 @@ export default function Footer() {
         { label: tFooter("links.help"), href: `${home}/help` },
         { label: tFooter("links.privacy"), href: legalHref("privacy", locale) },
         { label: tFooter("links.terms"), href: legalHref("terms", locale) },
+        { label: tLegal("refund.title"), href: legalHref("refund", locale) },
       ],
     },
   ];
