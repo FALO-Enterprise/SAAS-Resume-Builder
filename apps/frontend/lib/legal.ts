@@ -44,6 +44,7 @@ export const LEGAL_CONFIG = {
 
   effectiveDate: "2026-08-19",
   lastUpdated: "2026-08-19",
+  refundPolicyDate: "2026-12-08",
 } as const;
 
 export type LegalConfig = typeof LEGAL_CONFIG;
@@ -52,12 +53,14 @@ export type LegalConfig = typeof LEGAL_CONFIG;
 export const LEGAL_ROUTES: Record<LegalSlug, string> = {
   privacy: "privacy",
   terms: "terms-and-conditions",
+  refund: "refund-policy",
 };
 
 /** next-intl message key holding each document. */
 export const LEGAL_MESSAGE_KEYS: Record<LegalSlug, string> = {
   privacy: "legal.privacy",
   terms: "legal.terms",
+  refund: "legal.refund",
 };
 
 /** Path to a legal document for a given locale, e.g. `/ar/terms-and-conditions`. */
