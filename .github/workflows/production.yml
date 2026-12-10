@@ -1,0 +1,115 @@
+name: Deploy Resumax production
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: resumax-production
+  cancel-in-progress: false
+
+jobs:
+  build-backend:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and publish the backend image
+        id: image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          docker buildx build --platform linux/amd64 --push \
+            --file apps/backend/Dockerfile \
+            --tag "ghcr.io/falo-enterprise/resumax-backend:production-$GITHUB_SHA" \
+            --label org.opencontainers.image.source=https://github.com/FALO-Enterprise/SAAS-Resume-Builder \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/backend-image.json" .
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/backend-image.json")
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+  deploy-backend:
+    needs: build-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: oracle-production
+    permissions:
+      packages: read
+    steps:
+      - name: Deploy the image digest on Oracle
+        env:
+          ORACLE_SSH_HOST: ${{ vars.ORACLE_SSH_HOST }}
+          ORACLE_SSH_HOST_KEY: ${{ vars.ORACLE_SSH_HOST_KEY }}
+          ORACLE_DEPLOY_KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          GHCR_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ needs.build-backend.outputs.digest }}
+        run: |
+          : "${ORACLE_SSH_HOST:?Missing Oracle deployment host}"
+          : "${ORACLE_SSH_HOST_KEY:?Missing Oracle SSH host key}"
+          : "${ORACLE_DEPLOY_KEY:?Missing Oracle deployment key}"
+          [[ "$ORACLE_SSH_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          umask 077
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/resumax-ssh.XXXXXX")
+          trap 'rm -f -- "$ssh_dir/id" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          printf '%s\n' "$ORACLE_DEPLOY_KEY" > "$ssh_dir/id"
+          unset ORACLE_DEPLOY_KEY
+          printf '%s %s\n' "$ORACLE_SSH_HOST" "$ORACLE_SSH_HOST_KEY" > "$ssh_dir/known_hosts"
+
+          printf '%s\n' "$GHCR_TOKEN" |
+            ssh -T -i "$ssh_dir/id" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+              "resumax-deploy@$ORACLE_SSH_HOST" "deploy $IMAGE_DIGEST $GITHUB_ACTOR"
+
+  deploy-frontend:
+    needs: deploy-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: cloudflare-production
+    env:
+      NEXT_PUBLIC_BACKEND_URL: https://api.resumaxai.com
+      PUPPETEER_SKIP_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Build the frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:vinext --workspace apps/frontend
+      - name: Publish the existing resumax-frontend Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare deployment token}"
+          npm run deploy:vinext --workspace apps/frontend -- --skip-build --message "Deploy $GITHUB_SHA"
+      - name: Check the live application
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 https://resumaxai.com/en --output /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 https://resumaxai.com/ar --output /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 https://api.resumaxai.com/health |
+            jq -e '.status == "ok"'
